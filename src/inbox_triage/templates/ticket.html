@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}{{ ticket.id }}: {{ ticket.subject or "No subject" }}{% endblock %}
+{% block body_class %}is-detail{% endblock %}
+{% block pane %}
+<a class="back" href="/?view={{ view }}">All messages</a>
+
+{% if saved %}
+<div class="toast toast-{{ saved }}" role="status">
+  <p>
+    {% if saved == "approved" %}Approved. The reply is saved for sending outside this app.
+    {% elif saved == "rejected" %}Rejected. The draft is kept for reference.
+    {% else %}Draft saved. It still needs a decision.{% endif %}
+  </p>
+  {% if next_id and saved != "draft" %}<a class="button primary small" href="/tickets/{{ next_id }}?view={{ view }}">Next to review: {{ next_id }}</a>{% endif %}
+</div>
+{% endif %}
+
+<article class="message">
+  <header class="message-head">
+    <h1>{{ ticket.subject or "(no subject)" }}</h1>
+    <p class="from"><strong>{{ ticket.sender }}</strong> via {{ ticket.channel }}, <time datetime="{{ ticket.received_at }}">{{ ticket.received_at|when }}</time><span class="tid">{{ ticket.id }}</span></p>
+  </header>
+  {% if ticket.body.strip() %}
+    <div class="message-body">{{ ticket.body }}</div>
+  {% else %}
+    <p class="message-body is-empty">This message has no body.</p>
+  {% endif %}
+</article>
+
+{% if triage %}
+<section class="slip pri-{{ triage.priority }}" aria-labelledby="slip-title">
+  <div class="slip-rail" aria-hidden="true"></div>
+  <div class="slip-main">
+    <div class="slip-head">
+      <h2 id="slip-title"><span class="visually-hidden">Suggested triage: </span>{{ triage.category|replace('_', ' ')|capitalize }}</h2>
+      <p class="slip-priority">{{ triage.priority|capitalize }} priority</p>
+    </div>
+    <p class="slip-summary">{{ triage.summary }}</p>
+    <div class="slip-foot">
+      {% set pct = (triage.confidence * 100)|round|int %}
+      <div class="confidence">
+        <span id="conf-label">Confidence {{ pct }}%</span>
+        <meter aria-labelledby="conf-label" min="0" max="1" low="0.4" high="0.6" optimum="1" value="{{ triage.confidence }}">{{ pct }}%</meter>
+      </div>
+      <form method="post" action="/tickets/{{ ticket.id }}/retriage">
+        <input type="hidden" name="view" value="{{ view }}">
+        <button class="button ghost small" type="submit">Run triage again</button>
+      </form>
+    </div>
+    {% if triage.escalate %}
+    <p class="escalation"><strong>Needs a person first.</strong> The triage is unsure or the message looks risky. Read the original before relying on the draft.</p>
+    {% endif %}
+  </div>
+</section>
+{% else %}
+<section class="model-error" role="alert">
+  <h2>Triage didn't run</h2>
+  <p>The model at the configured <code>LLM_BASE_URL</code> didn't answer. Check that it is running, then try again. You can still write a reply by hand.</p>
+  <p class="error-detail">{{ model_error }}</p>
+  <a class="button" href="/tickets/{{ ticket.id }}?view={{ view }}">Try again</a>
+</section>
+{% endif %}
+
+<form class="reply" method="post" action="/tickets/{{ ticket.id }}/decision">
+  <input type="hidden" name="view" value="{{ view }}">
+  <div class="reply-head">
+    <label for="suggested_reply">Reply draft</label>
+    <p>Edit freely. Approving saves it; nothing is sent.</p>
+  </div>
+  <textarea id="suggested_reply" name="suggested_reply" rows="8" required>{{ decision.suggested_reply if decision else (triage.suggested_reply if triage else "") }}</textarea>
+  <div class="reply-actions">
+    <p class="decision-state">
+      {% if decision %}
+        {% if decision.status == "draft" %}Draft saved, no decision yet.
+        {% else %}Marked <strong class="state-text-{{ decision.status }}">{{ decision.status }}</strong>. Choose again to change it.{% endif %}
+      {% else %}No decision yet.{% endif %}
+    </p>
+    <div class="buttons">
+      <button class="button ghost" type="submit" formaction="/tickets/{{ ticket.id }}/edit">Save draft</button>
+      <button class="button reject" type="submit" name="status" value="rejected">Reject</button>
+      <button class="button approve" type="submit" name="status" value="approved">Approve</button>
+    </div>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Inbox triage{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <a class="skip" href="#main">Skip to message</a>
+  <div class="app">
+    <aside class="inbox" aria-label="Messages">
+      <header class="inbox-head">
+        <a class="brand" href="/?view={{ view }}">Inbox triage</a>
+        {% set done = total - counts['review'] %}
+        <div class="progress" role="img" aria-label="{{ done }} of {{ total }} messages decided">
+          <div class="progress-bar"><span style="width: {{ (done / total * 100) if total else 0 }}%"></span></div>
+          <p>{{ done }} of {{ total }} decided</p>
+        </div>
+        <nav class="views" aria-label="Filter messages">
+          {% for key, label in views.items() %}
+          <a href="/?view={{ key }}" {% if key == view %}aria-current="page"{% endif %}>{{ label }} <span class="count">{{ counts[key] }}</span></a>
+          {% endfor %}
+        </nav>
+      </header>
+      <ol class="message-list">
+        {% for t in tickets %}
+          {% set d = decisions.get(t.id) %}
+          {% set tr = triaged.get(t.id) %}
+          <li>
+            <a class="message-row{% if t.id == current_id %} is-current{% endif %}" href="/tickets/{{ t.id }}?view={{ view }}" {% if t.id == current_id %}aria-current="true"{% endif %}>
+              <span class="row-top">
+                <span class="sender">{{ t.sender }}</span>
+                <time datetime="{{ t.received_at }}">{{ t.received_at|when }}</time>
+              </span>
+              <span class="subject">{{ t.subject or "(no subject)" }}</span>
+              <span class="row-meta">
+                <span class="tid">{{ t.id }}</span>
+                {% if tr %}
+                  <span class="pri pri-{{ tr.priority }}">{{ tr.priority|capitalize }}</span>
+                  <span class="cat">{{ tr.category|replace('_', ' ')|capitalize }}</span>
+                  {% if tr.escalate %}<span class="flag" title="Needs a person first">Escalated</span>{% endif %}
+                {% else %}
+                  <span class="untriaged">Not triaged yet</span>
+                {% endif %}
+                {% if d %}<span class="state state-{{ d.status }}">{{ "Draft saved" if d.status == "draft" else d.status|capitalize }}</span>{% endif %}
+              </span>
+            </a>
+          </li>
+        {% else %}
+          <li class="list-empty">No messages here. Switch filters to see the rest.</li>
+        {% endfor %}
+      </ol>
+    </aside>
+    <main id="main" class="pane">
+      {% block pane %}{% endblock %}
+    </main>
+  </div>
+</body>
+</html>

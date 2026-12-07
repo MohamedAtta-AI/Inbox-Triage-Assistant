@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local review decisions and cached triage
+data/
+
+# Local uv bootstrap (Makefile)
+.tools/

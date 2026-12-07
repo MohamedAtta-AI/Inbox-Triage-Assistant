@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How one support message is triaged</title>
+  <style>
+    body { margin: 0; padding: 24px; background: #e6eaee; }
+    main { max-width: 1040px; margin: auto; }
+    svg { display: block; width: 100%; height: auto; }
+  </style>
+</head>
+<body>
+  <main>
+    <!-- Source of docs/inbox-triage-flow.svg: edit the SVG, then paste it here. -->
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 660" width="1000" height="660" role="img" aria-labelledby="t d">
+  <title id="t">How one support message is triaged</title>
+  <desc id="d">Three callers (review desk, JSON API, eval runner) share one function, triage(ticket, complete). Inside it: guards, a model call, a schema gate, one repair retry, and a safe fallback. Guarded and fallback results escalate. A person makes every decision and nothing is sent.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5b6675"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d7a4d"/></marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b42318"/></marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b25e09"/></marker>
+    <style>
+      text { font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; fill: #1c2430; }
+      .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .h1 { font-size: 22px; font-weight: 650; }
+      .sub { font-size: 14px; fill: #5b6675; }
+      .lab { font-size: 12.5px; font-weight: 600; fill: #5b6675; }
+      .ttl { font-size: 15px; font-weight: 600; }
+      .det { font-size: 12.5px; fill: #5b6675; }
+      .num { font-size: 12px; font-weight: 700; fill: #fff; text-anchor: middle; }
+      .edge { font-size: 11.5px; fill: #5b6675; }
+      .card { fill: #fff; stroke: #d5dbe2; }
+      .wire { fill: none; stroke: #5b6675; stroke-width: 1.4; }
+    </style>
+  </defs>
+
+  <rect width="1000" height="660" rx="16" fill="#f4f6f8"/>
+
+  <text class="h1" x="32" y="46">How one support message is triaged</text>
+  <text class="sub" x="32" y="70">Three callers share one guarded function. The model is treated as unreliable, and a person makes every decision.</text>
+
+  <!-- callers -->
+  <text class="lab" x="32" y="114">Callers</text>
+  <rect class="card" x="32" y="124" width="180" height="76" rx="10"/>
+  <text class="ttl" x="48" y="149">Review desk</text>
+  <text class="det code" x="48" y="169">make run</text>
+  <text class="det" x="48" y="188">opens, edits, decides</text>
+
+  <rect class="card" x="32" y="224" width="180" height="76" rx="10"/>
+  <text class="ttl" x="48" y="249">JSON API</text>
+  <text class="det code" x="48" y="269">POST /api/triage</text>
+  <text class="det" x="48" y="288">one ticket in, one out</text>
+
+  <rect class="card" x="32" y="324" width="180" height="76" rx="10"/>
+  <text class="ttl" x="48" y="349">Eval runner</text>
+  <text class="det code" x="48" y="369">make eval</text>
+  <text class="det" x="48" y="388">all 30 tickets</text>
+
+  <path class="wire" d="M212 162H230M212 262H230M212 362H230M230 362V170"/>
+  <path class="wire" d="M230 170H266" marker-end="url(#a)"/>
+
+  <!-- the human -->
+  <rect x="32" y="436" width="180" height="148" rx="10" fill="#e5f4ec" stroke="#b6dcc7"/>
+  <text class="ttl" x="48" y="462" style="fill:#0f5133">A person decides</text>
+  <text class="det" x="48" y="486" style="fill:#1f5c3e">At the review desk: edit</text>
+  <text class="det" x="48" y="504" style="fill:#1f5c3e">the draft, approve or reject.</text>
+  <text class="det code" x="48" y="528" style="fill:#1f5c3e">data/reviews.json</text>
+  <text class="det" x="48" y="560" style="fill:#0f5133;font-weight:650">Nothing is ever sent.</text>
+
+  <!-- triage() -->
+  <rect x="248" y="96" width="400" height="492" rx="14" fill="#fff" stroke="#3a4fd0" stroke-width="1.5"/>
+  <text class="code" x="268" y="124" style="font-size:14px;font-weight:600;fill:#3a4fd0">triage(ticket, complete) → Triage</text>
+
+  <!-- step 1 -->
+  <rect x="268" y="140" width="360" height="60" rx="9" fill="#fbfcfd" stroke="#d5dbe2"/>
+  <circle cx="292" cy="170" r="11" fill="#b42318"/><text class="num" x="292" y="174">1</text>
+  <text class="ttl" x="314" y="165">Guards</text>
+  <text class="det" x="314" y="185">empty, gibberish or instruction-override body</text>
+
+  <!-- step 2 -->
+  <rect x="268" y="232" width="360" height="60" rx="9" fill="#fbfcfd" stroke="#d5dbe2"/>
+  <circle cx="292" cy="262" r="11" fill="#3a4fd0"/><text class="num" x="292" y="266">2</text>
+  <text class="ttl" x="314" y="257">Prompt the model</text>
+  <text class="det" x="314" y="277">category rules, priority rubric, JSON mode</text>
+
+  <!-- step 3 -->
+  <rect x="268" y="324" width="360" height="60" rx="9" fill="#fbfcfd" stroke="#d5dbe2"/>
+  <circle cx="292" cy="354" r="11" fill="#3a4fd0"/><text class="num" x="292" y="358">3</text>
+  <text class="ttl" x="314" y="349">Schema gate</text>
+  <text class="det" x="314" y="369">parse JSON, Pydantic enums, no extra fields</text>
+
+  <!-- step 4 -->
+  <rect x="268" y="416" width="360" height="60" rx="9" fill="#fbfcfd" stroke="#d5dbe2"/>
+  <circle cx="292" cy="446" r="11" fill="#b25e09"/><text class="num" x="292" y="450">4</text>
+  <text class="ttl" x="314" y="441">Repair retry, once</text>
+  <text class="det" x="314" y="461">same prompt plus the validation error</text>
+
+  <!-- step 5 -->
+  <rect x="268" y="508" width="360" height="60" rx="9" fill="#fbfcfd" stroke="#d5dbe2"/>
+  <circle cx="292" cy="538" r="11" fill="#b42318"/><text class="num" x="292" y="542">5</text>
+  <text class="ttl" x="314" y="533">Safe fallback</text>
+  <text class="det" x="314" y="553">still invalid: other, low, confidence 0.2</text>
+
+  <!-- vertical flow -->
+  <path class="wire" d="M448 200V230" marker-end="url(#a)"/><text class="edge" x="456" y="220">passes</text>
+  <path class="wire" d="M448 292V322" marker-end="url(#a)"/><text class="edge" x="456" y="312">reply text</text>
+  <path class="wire" d="M448 384V414" marker-end="url(#ao)" style="stroke:#b25e09"/><text class="edge" x="456" y="404" style="fill:#b25e09">malformed or out of schema</text>
+  <path class="wire" d="M448 476V506" marker-end="url(#ar)" style="stroke:#b42318"/><text class="edge" x="456" y="496" style="fill:#b42318">fails again</text>
+
+  <!-- outcomes -->
+  <text class="lab" x="688" y="114">What comes out</text>
+
+  <rect x="688" y="140" width="280" height="60" rx="9" fill="#fdecea" stroke="#f1b8b2"/>
+  <text class="ttl" x="704" y="165" style="fill:#7a1a12">Guarded result, escalated</text>
+  <text class="det" x="704" y="185" style="fill:#7a1a12">no model call: T-004, T-008, T-030</text>
+  <path class="wire" d="M628 170H686" marker-end="url(#ar)" style="stroke:#b42318"/><text class="edge" x="636" y="162" style="fill:#b42318">caught</text>
+
+  <rect x="688" y="232" width="280" height="60" rx="9" fill="#fff" stroke="#8a94a3" stroke-dasharray="5 4"/>
+  <text class="ttl" x="704" y="257">Model endpoint</text>
+  <text class="det" x="704" y="277">OpenAI-compatible, llama3.2:3b default</text>
+  <path class="wire" d="M628 254H686" marker-end="url(#a)"/>
+  <path class="wire" d="M686 272H630" marker-end="url(#a)"/>
+
+  <rect x="688" y="324" width="280" height="60" rx="9" fill="#e5f4ec" stroke="#b6dcc7"/>
+  <text class="ttl" x="704" y="349" style="fill:#0f5133">Validated triage</text>
+  <text class="det" x="704" y="369" style="fill:#1f5c3e">escalate if security or confidence &lt; 0.6</text>
+  <path class="wire" d="M628 354H686" marker-end="url(#ag)" style="stroke:#1d7a4d"/><text class="edge" x="636" y="346" style="fill:#1d7a4d">valid</text>
+  <path class="wire" d="M628 446H662V372H686" marker-end="url(#ag)" style="stroke:#1d7a4d"/><text class="edge" x="636" y="438" style="fill:#1d7a4d">fixed</text>
+
+  <rect x="688" y="508" width="280" height="60" rx="9" fill="#fdecea" stroke="#f1b8b2"/>
+  <text class="ttl" x="704" y="533" style="fill:#7a1a12">Fallback, escalated</text>
+  <text class="det" x="704" y="553" style="fill:#7a1a12">a person triages it by hand</text>
+  <path class="wire" d="M628 538H686" marker-end="url(#ar)" style="stroke:#b42318"/>
+
+  <text class="det" x="688" y="420">Every path returns a schema-valid</text>
+  <text class="det" x="688" y="438">Triage, so callers never handle</text>
+  <text class="det" x="688" y="456">a model failure themselves.</text>
+
+  <!-- footer -->
+  <line x1="32" y1="612" x2="968" y2="612" stroke="#d5dbe2"/>
+  <text class="det" x="32" y="638">Measured on the 16 labeled tickets with llama3.2:3b: category accuracy 0.81 (13/16), priority agreement 0.63 (10/16). Details in eval/results.json.</text>
+</svg>
+
+  </main>
+</body>
+</html>

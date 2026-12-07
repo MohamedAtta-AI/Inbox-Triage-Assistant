@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block body_class %}is-queue{% endblock %}
+{% block head %}{% if batch.running %}<meta http-equiv="refresh" content="4">{% endif %}{% endblock %}
+{% block pane %}
+<section class="overview">
+  <h1>Review queue</h1>
+  <p class="lede">Each message gets a suggested category, priority and reply draft. You check it, edit the reply if needed, then approve or reject it. Nothing is ever sent from here.</p>
+
+  <dl class="tally">
+    <div><dt>To review</dt><dd>{{ counts['review'] }}</dd></div>
+    <div><dt>Approved</dt><dd>{{ counts['approved'] }}</dd></div>
+    <div><dt>Rejected</dt><dd>{{ counts['rejected'] }}</dd></div>
+  </dl>
+
+  {% set untriaged = all_tickets|rejectattr("id", "in", triaged)|list|length %}
+  <div class="batch">
+    {% if batch.running %}
+      <p role="status"><strong>Triaging {{ batch.done + 1 if batch.done < batch.total else batch.total }} of {{ batch.total }}.</strong> The list fills in as each one finishes. You can start reviewing now.</p>
+      <div class="progress-bar"><span style="width: {{ (batch.done / batch.total * 100) if batch.total else 0 }}%"></span></div>
+    {% elif untriaged %}
+      <p>{{ untriaged }} message{{ "s" if untriaged != 1 }} not triaged yet. Triage them now so every message opens instantly.</p>
+      <form method="post" action="/triage-all">
+        <input type="hidden" name="view" value="{{ view }}">
+        <button class="button" type="submit">Triage all messages</button>
+      </form>
+    {% else %}
+      <p>All {{ total }} messages are triaged.{% if batch.failed %} {{ batch.failed }} failed last run; open them to retry.{% endif %}</p>
+    {% endif %}
+  </div>
+
+  {% if tickets %}
+    <a class="button primary" href="/tickets/{{ tickets[0].id }}?view={{ view }}">Open {{ tickets[0].id }}</a>
+    <p class="hint">Messages are triaged the first time you open them, which can take up to a minute with a small local model. Later visits are instant.</p>
+  {% else %}
+    <p class="hint">Nothing left in this view. <a href="/?view=all">Show all messages</a>.</p>
+  {% endif %}
+</section>
+{% endblock %}
